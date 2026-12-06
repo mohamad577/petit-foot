@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Petit Foot — Compétition</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    a.btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .muted { color: #94a3b8; font-size: 0.88rem; }
+    .pill {
+      display: inline-block;
+      margin-top: 8px;
+      margin-right: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid #22c55e;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid #334155;
+    }
+    th { color: #94a3b8; font-weight: 600; }
+    .bracket-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .bracket-slot {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .bracket-slot.played {
+      border-color: #22c55e;
+    }
+    .slot-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .slot-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #1e293b;
+    }
+    .slot-line:last-child { border-bottom: none; }
+    .eliminated-txt {
+      color: #f87171;
+      text-decoration: line-through;
+      font-size: 0.84rem;
+      margin-top: 4px;
+    }
+    .match-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <a href="dashboard.html" class="btn">← Retour Dashboard</a>
+      <a href="match.html" class="btn">+ Nouveau match</a>
+    </div>
+
+    <div class="card">
+      <h1 id="compTitle">Compétition</h1>
+      <div class="muted" id="compMeta">Chargement...</div>
+      <div id="compBadgeArea"></div>
+    </div>
+
+    <!-- Bloc dédié au format Équipes -->
+    <div class="card" id="teamsSection" style="display:none;">
+      <h2>🛡️ Classement des Équipes</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Équipe</th>
+            <th>J</th>
+            <th>V</th>
+            <th>N</th>
+            <th>D</th>
+            <th>BP</th>
+            <th>BC</th>
+            <th>Pts</th>
+          </tr>
+        </thead>
+        <tbody id="teamsRankingBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Bloc dédié au format Élimination directe -->
+    <div class="card" id="bracketSection" style="display:none;">
+      <h2 id="bracketTitle">⚔️ Tableau d'Élimination Directe</h2>
+      <div class="bracket-grid" id="bracketGrid"></div>
+    </div>
+
+    <!-- Classement individuel des joueurs dans la compétition -->
+    <div class="card">
+      <h2>🏅 Classement Joueurs (Compétition)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Joueur</th>
+            <th>J</th>
+            <th>V</th>
+            <th>N</th>
+            <th>⚽</th>
+            <th>🎯</th>
+            <th>Pts</th>
+          </tr>
+        </thead>
+        <tbody id="compRankingBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>⚽ Matchs validés de cette compétition</h2>
+      <div id="compMatchesList"></div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const compId = params.get("id");
+
+    const comps = JSON.parse(localStorage.getItem("foot_competitions") || "[]");
+    const matches = JSON.parse(localStorage.getItem("foot_matches") || "[]");
+    const users = JSON.parse(localStorage.getItem("foot_users") || "{}");
+
+    const comp = comps.find(c => c.id === compId);
+    const titleEl = document.getElementById("compTitle");
+    const metaEl = document.getElementById("compMeta");
+    const badgeArea = document.getElementById("compBadgeArea");
+
+    if (!comp) {
+      titleEl.textContent = "Compétition introuvable";
+      metaEl.textContent = "Cette compétition n'existe plus ou a été arrêtée.";
+    } else {
+      const compMatches = matches.filter(m => m.competitionId === comp.id && m.validated);
+      const isDone = comp.status === "terminee";
+
+      const typeLabels = {
+        individuel: "Championnat joueurs",
+        equipes: "Championnat équipes",
+        elimination: "Élimination directe"
+      };
+
+      const sizeText = comp.type === "equipes"
+        ? `${comp.teamCount || 2} équipes`
+        : comp.type === "elimination"
+          ? `Tableau de ${comp.bracketSize || 4}`
+          : `${compMatches.length}/${comp.matchesCount || 5} matchs validés`;
+
+      titleEl.textContent = comp.name;
+      metaEl.textContent = `${typeLabels[comp.type] || comp.type} • ${sizeText} • Statut : ${isDone ? "Terminée" : "En cours"}`;
+
+      const playerStats = {};
+      Object.values(users).forEach(u => {
+        playerStats[u.name] = { name: u.name, played: 0, wins: 0, draws: 0, goals: 0, assists: 0, points: 0 };
+      });
+
+      compMatches.forEach(m => {
+        const t1 = m.team1 || [];
+        const t2 = m.team2 || [];
+        const s1 = Number(m.score1);
+        const s2 = Number(m.score2);
+
+        [...t1, ...t2].forEach(p => {
+          if (!playerStats[p]) playerStats[p] = { name: p, played: 0, wins: 0, draws: 0, goals: 0, assists: 0, points: 0 };
+          playerStats[p].played += 1;
+        });
+
+        if (s1 > s2) {
+          t1.forEach(p => { playerStats[p].wins += 1; playerStats[p].points += 3; });
+        } else if (s2 > s1) {
+          t2.forEach(p => { playerStats[p].wins += 1; playerStats[p].points += 3; });
+        } else {
+          [...t1, ...t2].forEach(p => { playerStats[p].draws += 1; playerStats[p].points += 1; });
+        }
+
+        (m.scorers || []).forEach(scorer => {
+          if (!playerStats[scorer]) playerStats[scorer] = { name: scorer, played: 0, wins: 0, draws: 0, goals: 0, assists: 0, points: 0 };
+          playerStats[scorer].goals += 1;
+        });
+
+        (m.assisters || []).forEach(assister => {
+          if (!playerStats[assister]) playerStats[assister] = { name: assister, played: 0, wins: 0, draws: 0, goals: 0, assists: 0, points: 0 };
+          playerStats[assister].assists += 1;
+        });
+      });
+
+      const activePlayers = Object.values(playerStats).filter(s => s.played > 0 || s.goals > 0 || s.assists > 0);
+      const sortedPlayers = (activePlayers.length > 0 ? activePlayers : Object.values(playerStats)).sort(
+        (a, b) => b.points - a.points || b.goals - a.goals || b.assists - a.assists
+      );
+
+      // Affichage spécifique Championnat Équipes
+      if (comp.type === "equipes") {
+        document.getElementById("teamsSection").style.display = "block";
+        const count = Math.max(2, Number(comp.teamCount) || 2);
+        const teamsMap = {};
+        for (let i = 1; i <= count; i++) {
+          const label = `Équipe ${i}`;
+          teamsMap[label] = { name: label, played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, points: 0 };
+        }
+
+        compMatches.forEach((m, idx) => {
+          const tA = m.teamAName || `Équipe ${((idx * 2) % count) + 1}`;
+          const tB = m.teamBName || `Équipe ${(((idx * 2) + 1) % count) + 1}`;
+          const s1 = Number(m.score1);
+          const s2 = Number(m.score2);
+
+          if (!teamsMap[tA]) teamsMap[tA] = { name: tA, played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, points: 0 };
+          if (!teamsMap[tB]) teamsMap[tB] = { name: tB, played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, points: 0 };
+
+          teamsMap[tA].played += 1;
+          teamsMap[tB].played += 1;
+          teamsMap[tA].gf += s1;
+          teamsMap[tA].ga += s2;
+          teamsMap[tB].gf += s2;
+          teamsMap[tB].ga += s1;
+
+          if (s1 > s2) {
+            teamsMap[tA].wins += 1;
+            teamsMap[tA].points += 3;
+            teamsMap[tB].losses += 1;
+          } else if (s2 > s1) {
+            teamsMap[tB].wins += 1;
+            teamsMap[tB].points += 3;
+            teamsMap[tA].losses += 1;
+          } else {
+            teamsMap[tA].draws += 1;
+            teamsMap[tB].draws += 1;
+            teamsMap[tA].points += 1;
+            teamsMap[tB].points += 1;
+          }
+        });
+
+        const sortedTeams = Object.values(teamsMap).sort(
+          (a, b) => b.points - a.points || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf
+        );
+
+        document.getElementById("teamsRankingBody").innerHTML = sortedTeams.map((t, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${t.name}</strong></td>
+            <td>${t.played}</td>
+            <td>${t.wins}</td>
+            <td>${t.draws}</td>
+            <td>${t.losses}</td>
+            <td>${t.gf}</td>
+            <td>${t.ga}</td>
+            <td><strong>${t.points}</strong></td>
+          </tr>
+        `).join("");
+
+        if (isDone && sortedTeams[0]) {
+          badgeArea.innerHTML += `<span class="pill">🏆 Équipe championne : ${sortedTeams[0].name}</span>`;
+        }
+      }
+
+      // Affichage spécifique Élimination directe
+      if (comp.type === "elimination") {
+        document.getElementById("bracketSection").style.display = "block";
+        const bracketSize = Number(comp.bracketSize) || 4;
+        const totalMatchesInBracket = Math.max(1, Math.floor(bracketSize / 2));
+
+        const stageNames = {
+          2: "Finale",
+          4: "Demi-finales",
+          8: "Quarts de finale",
+          16: "8es de finale",
+          32: "16es de finale"
+        };
+        document.getElementById("bracketTitle").textContent = `⚔️ ${stageNames[bracketSize] || "Élimination directe"} (Tableau ${bracketSize})`;
+
+        const eliminatedList = [];
+        let lastWinner = "";
+        const gridEl = document.getElementById("bracketGrid");
+        let slotsHtml = "";
+
+        for (let i = 0; i < totalMatchesInBracket; i++) {
+          const playedMatch = compMatches[i];
+          if (playedMatch) {
+            const label1 = (playedMatch.team1 || []).join(", ") || "Équipe A";
+            const label2 = (playedMatch.team2 || []).join(", ") || "Équipe B";
+            const s1 = Number(playedMatch.score1);
+            const s2 = Number(playedMatch.score2);
+
+            let winnerText = "Égalité";
+            let loserText = "";
+            if (s1 > s2) {
+              winnerText = label1;
+              loserText = label2;
+              eliminatedList.push(label2);
+            } else if (s2 > s1) {
+              winnerText = label2;
+              loserText = label1;
+              eliminatedList.push(label1);
+            }
+            if (winnerText !== "Égalité") {
+              lastWinner = winnerText;
+            }
+
+            slotsHtml += `
+              <div class="bracket-slot played">
+                <div class="slot-title">Match ${i + 1} • Terminé</div>
+                <div class="slot-line"><span>${label1}</span><strong>${s1}</strong></div>
+                <div class="slot-line"><span>${label2}</span><strong>${s2}</strong></div>
+                <div class="muted" style="margin-top:6px;color:#4ade80;">Qualifié : ${winnerText}</div>
+                ${loserText ? `<div class="eliminated-txt">Éliminé : ${loserText}</div>` : ""}
+              </div>
+            `;
+          } else {
+            slotsHtml += `
+              <div class="bracket-slot">
+                <div class="slot-title">Match ${i + 1} • À jouer</div>
+                <div class="slot-line"><span class="muted">En attente</span><span>-</span></div>
+                <div class="slot-line"><span class="muted">En attente</span><span>-</span></div>
+              </div>
+            `;
+          }
+        }
+        gridEl.innerHTML = slotsHtml;
+
+        if (isDone && lastWinner) {
+          badgeArea.innerHTML += `<span class="pill">🏆 Vainqueur du tournoi : ${lastWinner}</span>`;
+        }
+      }
+
+      if (isDone && sortedPlayers[0]) {
+        badgeArea.innerHTML += `<span class="pill">⭐ Meilleur joueur : ${sortedPlayers[0].name}</span>`;
+      }
+
+      const bodyEl = document.getElementById("compRankingBody");
+      if (sortedPlayers.length === 0) {
+        bodyEl.innerHTML = `<tr><td colspan="8" class="muted">Aucune statistique enregistrée dans cette compétition.</td></tr>`;
+      } else {
+        bodyEl.innerHTML = sortedPlayers.map((s, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${s.name}</strong></td>
+            <td>${s.played}</td>
+            <td>${s.wins}</td>
+            <td>${s.draws}</td>
+            <td>${s.goals}</td>
+            <td>${s.assists}</td>
+            <td><strong>${s.points}</strong></td>
+          </tr>
+        `).join("");
+      }
+
+      const matchesEl = document.getElementById("compMatchesList");
+      if (compMatches.length === 0) {
+        matchesEl.innerHTML = `<div class="muted">Aucun match validé pour cette compétition.</div>`;
+      } else {
+        matchesEl.innerHTML = compMatches.map(m => {
+          const leftLabel = m.teamAName ? `${m.teamAName} (${(m.team1 || []).join(", ")})` : `<strong>${(m.team1 || []).join(", ")}</strong>`;
+          const rightLabel = m.teamBName ? `${m.teamBName} (${(m.team2 || []).join(", ")})` : `<strong>${(m.team2 || []).join(", ")}</strong>`;
+          return `
+            <div class="match-box">
+              ${leftLabel} (${m.score1}) — (${m.score2}) ${rightLabel}
+              <div class="muted">
+                Buteurs : ${(m.scorers && m.scorers.length) ? m.scorers.join(", ") : "aucun"} •
+                Passeurs : ${(m.assisters && m.assisters.length) ? m.assisters.join(", ") : "aucun"}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+  </script>
+</body>
+</html>

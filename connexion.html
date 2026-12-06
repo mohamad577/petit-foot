@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Petit Foot — Connexion</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 0.9rem; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 6px; }
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    input:focus { outline: none; border-color: #22c55e; }
+    .photo-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .avatar-preview {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 1px solid #475569;
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 1.3rem;
+      overflow: hidden;
+    }
+    .avatar-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .btn-gallery {
+      flex: 1;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px dashed #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-gallery:hover { border-color: #22c55e; color: #22c55e; }
+    #photoInput { display: none; }
+    button.submit-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #22c55e;
+      color: #052e16;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    button.submit-btn:hover { background: #16a34a; }
+    .msg {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: #4ade80;
+      min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>⚽ Petit Foot</h1>
+    <p class="sub">Entre ton nom et un mot de passe pour rejoindre les matchs.</p>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="playerName">Nom du joueur</label>
+        <input id="playerName" type="text" placeholder="Ex: Moussa" required />
+      </div>
+
+      <div class="field">
+        <label for="playerPass">Mot de passe</label>
+        <input id="playerPass" type="password" placeholder="Ton code secret" required />
+      </div>
+
+      <div class="field">
+        <label>Photo de profil (optionnel)</label>
+        <div class="photo-row">
+          <div class="avatar-preview" id="avatarPreview">📷</div>
+          <label for="photoInput" class="btn-gallery">Choisir dans la galerie</label>
+          <input id="photoInput" type="file" accept="image/*" />
+        </div>
+      </div>
+
+      <button type="submit" class="submit-btn">Entrer dans l'arène</button>
+      <div class="msg" id="statusMsg"></div>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("loginForm");
+    const statusMsg = document.getElementById("statusMsg");
+    const photoInput = document.getElementById("photoInput");
+    const avatarPreview = document.getElementById("avatarPreview");
+    let selectedPhotoData = "";
+
+    function showPreview(src) {
+      if (src) {
+        avatarPreview.innerHTML = `<img src="${src}" alt="Profil" />`;
+      }
+    }
+
+    // Pré-remplit si déjà connecté localement
+    const existing = JSON.parse(localStorage.getItem("foot_current_user") || "null");
+    if (existing) {
+      document.getElementById("playerName").value = existing.name || "";
+      if (existing.photo) {
+        selectedPhotoData = existing.photo;
+        showPreview(existing.photo);
+      }
+    }
+
+    // Compresse l'image choisie dans la galerie pour le stockage
+    photoInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const maxSize = 200;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > maxSize) {
+              height *= maxSize / width;
+              width = maxSize;
+            }
+          } else {
+            if (height > maxSize) {
+              width *= maxSize / height;
+              height = maxSize;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+
+          selectedPhotoData = canvas.toDataURL("image/jpeg", 0.75);
+          showPreview(selectedPhotoData);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("playerName").value.trim();
+      const pass = document.getElementById("playerPass").value;
+
+      if (!name || !pass) return;
+
+      const users = JSON.parse(localStorage.getItem("foot_users") || "{}");
+      const key = name.toLowerCase();
+
+      if (users[key] && users[key].pass !== pass) {
+        statusMsg.style.color = "#f87171";
+        statusMsg.textContent = "Ce nom existe déjà avec un autre mot de passe.";
+        return;
+      }
+
+      const userData = {
+        name,
+        pass,
+        photo: selectedPhotoData || (users[key] ? users[key].photo : "")
+      };
+
+      users[key] = userData;
+      localStorage.setItem("foot_users", JSON.stringify(users));
+      localStorage.setItem("foot_current_user", JSON.stringify(userData));
+
+      statusMsg.style.color = "#4ade80";
+      statusMsg.textContent = "Connexion réussie ! Redirection...";
+
+      setTimeout(() => {
+        window.location.href = "dashboard.html";
+      }, 600);
+    });
+  </script>
+</body>
+</html>
